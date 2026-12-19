@@ -536,11 +536,15 @@ export default function App() {
       const loaded = await api.loadLargeDemo();
       await refreshAll(true);
 
-      // Dispatch Moosarambagh (INC-DEMO-01, 18 people, CRITICAL) so the boat route
-      // passes within 0.5–2 km of Malakpet, Chaderghat, Saidabad, and Amberpet!
-      const moosId = loaded.incidents?.find((i) => i.id === "INC-DEMO-01")?.id || loaded.incidents?.[0]?.id;
-      if (moosId) {
-        const prop = await api.proposeAllocations("Demo Officer", moosId);
+      // Dispatch Moosarambagh (INC-DEMO-01, 18 people, CRITICAL) if open, otherwise
+      // fall back to the next open INC-DEMO-* report so re-running the demo always launches the map!
+      const loadedList = loaded.incidents || [];
+      const openDemo =
+        loadedList.find((i) => i.id === "INC-DEMO-01" && i.status === "open") ||
+        loadedList.find((i) => i.status === "open");
+      const targetId = openDemo?.id || null;
+      if (targetId) {
+        const prop = await api.proposeAllocations("Demo Officer", targetId);
         const created = prop.proposals_created?.[0];
         if (created) {
           await api.approveAllocation(created.allocation_id, {
@@ -562,8 +566,15 @@ export default function App() {
           return;
         }
       }
+      const ref = await refreshAll(true);
+      if (ref.dispatches.length > 0) {
+        setActiveTab("map");
+        setFocusDispatch({ ...ref.dispatches[0], _ts: Date.now() });
+        notify("Showing your active simulated rescue boat on the Live Map.");
+        return;
+      }
       setActiveTab("reports");
-      notify(`Loaded ${loaded.reports_loaded} fictional demo reports (CRITICAL first)!`);
+      notify(`Loaded ${loaded.reports_loaded} fictional demo reports (reset demo data in Advanced to free boats).`);
     } catch (err) {
       notify(err.message, true);
     } finally {
@@ -646,7 +657,13 @@ export default function App() {
         const prop = await api.proposeAllocations("Demo Officer", demoData.incidentId);
         const created = prop.proposals_created?.[0] || null;
         if (!created) {
-          notify("No boat available right now — reset demo data in Advanced.", true);
+          const skipReason = prop.skipped_incidents?.[0]?.reason;
+          notify(
+            skipReason
+              ? `Could not prepare demo boat plan (${skipReason}) — click Reset Demo in Advanced or restart.`
+              : "No boat available right now — reset demo data in Advanced.",
+            true
+          );
           return;
         }
         await refreshAll(true);
@@ -793,6 +810,7 @@ export default function App() {
             stats={stats}
             incidents={incidents}
             activeDispatches={activeDispatches}
+            busy={busy}
             onReportFlood={() => setShowReportModal(true)}
             onDemoRescue={startDemo}
             onPlayFullDemo={handleLaunchEnRouteDemo}

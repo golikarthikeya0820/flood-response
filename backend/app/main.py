@@ -4031,8 +4031,13 @@ def load_large_demo_scenario() -> dict[str, Any]:
     with db_session() as conn:
         for item in LARGE_DEMO_SCENARIOS:
             inc_id = item["id"]
-            existing = conn.execute("SELECT id FROM incidents WHERE id = ?", (inc_id,)).fetchone()
+            existing = conn.execute("SELECT id, status FROM incidents WHERE id = ?", (inc_id,)).fetchone()
             if existing:
+                if existing["status"] == "resolved":
+                    conn.execute(
+                        "UPDATE incidents SET status = 'open', updated_at = ? WHERE id = ?",
+                        (now, inc_id),
+                    )
                 loaded_ids.append(inc_id)
                 rep = conn.execute(
                     "SELECT analysis_source FROM reports WHERE incident_id = ? LIMIT 1", (inc_id,)

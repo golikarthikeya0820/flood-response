@@ -20,6 +20,7 @@ export default function HomeDashboard({
   stats,
   incidents,
   activeDispatches,
+  busy = false,
   onReportFlood,
   onDemoRescue,
   onPlayFullDemo,
@@ -63,8 +64,12 @@ export default function HomeDashboard({
         <button className="btn btn-lg btn-black" onClick={onReportFlood}>
           <PlusCircle size={20} /> REPORT FLOOD
         </button>
-        <button className="btn btn-lg btn-yellow" onClick={onPlayFullDemo || onDemoRescue}>
-          <PlayCircle size={20} /> PLAY FULL FLOOD RESCUE DEMO
+        <button
+          className="btn btn-lg btn-yellow"
+          disabled={busy}
+          onClick={onPlayFullDemo || onDemoRescue}
+        >
+          <PlayCircle size={20} /> {busy ? "Starting Demo..." : "PLAY FULL FLOOD RESCUE DEMO"}
         </button>
       </section>
 

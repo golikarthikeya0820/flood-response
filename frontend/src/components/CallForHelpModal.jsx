@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { X, Phone } from "lucide-react";
+import { api } from "../api";
 
 export default function CallForHelpModal({ defaultName = "", defaultMobile = "", onClose }) {
   const [name, setName] = useState(defaultName);
@@ -38,24 +39,20 @@ export default function CallForHelpModal({ defaultName = "", defaultMobile = "",
     const desc = description.trim() || "Emergency call initiated via FloodResponseAI.";
 
     try {
-      await fetch("/api/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reporter_label: `PHONE CALL (112) — ${callerName} (${callerMobile})`,
-          source_type: "emergency_helpline",
-          raw_text: `CALL INITIATED | Source: PHONE CALL (112) | Caller: ${callerName} (${callerMobile}) | Location status: ${gpsStatus} | Details: ${desc}`,
-          area_name: gpsStatus === "GPS captured" ? "GPS Detected Location" : "GPS unavailable",
-          location_text:
-            gpsStatus === "GPS captured" && lat != null && lng != null
-              ? `GPS captured (${lat.toFixed(4)}, ${lng.toFixed(4)})`
-              : "GPS unavailable",
-          latitude: lat,
-          longitude: lng,
-          location_is_verified: gpsStatus === "GPS captured",
-          reported_people_affected: Math.max(1, Number(people || 1)),
-          reported_severity: "critical",
-        }),
+      await api.submitReport({
+        reporter_label: `PHONE CALL (112) — ${callerName} (${callerMobile})`,
+        source_type: "emergency_helpline",
+        raw_text: `CALL INITIATED | Source: PHONE CALL (112) | Caller: ${callerName} (${callerMobile}) | Location status: ${gpsStatus} | Details: ${desc}`,
+        area_name: gpsStatus === "GPS captured" ? "GPS Detected Location" : "GPS unavailable",
+        location_text:
+          gpsStatus === "GPS captured" && lat != null && lng != null
+            ? `GPS captured (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+            : "GPS unavailable",
+        latitude: lat,
+        longitude: lng,
+        location_is_verified: gpsStatus === "GPS captured",
+        reported_people_affected: Math.max(1, Number(people || 1)),
+        reported_severity: "critical",
       });
     } catch {
       // Never block opening the phone dialer if saving fails
