@@ -1,0 +1,29 @@
+# Environment variables (NEVER commit real API keys!)
+.env
+backend/.env
+frontend/.env
+
+# SQLite databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+backend/.venv/
+.venv/
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+
+# macOS / Editors
+.DS_Store
+.vscode/
+.idea/
