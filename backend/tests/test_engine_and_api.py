@@ -1075,3 +1075,43 @@ def test_distant_sensor_not_treated_as_conflict_or_local_evidence(client: TestCl
     assert detail["sensor_data_reliability"] == "NO NEARBY SENSOR – LOCAL CONDITIONS UNVERIFIED"
     assert detail["nearest_sensor"]["distance_km"] > 2.0
     assert "complete" not in detail["recommended_officer_action"].lower()
+
+
+def test_open_email_login_any_length_and_no_password(tmp_path: Path, monkeypatch):
+    test_db = tmp_path / "test_open_email.db"
+    monkeypatch.setenv("DATABASE_PATH", str(test_db))
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    init_db(test_db)
+
+    with TestClient(app) as c:
+        # Long Gmail (> 20 chars) previously failed with 422
+        long_mail = "karthikeyagoli.hackathon.demo@gmail.com"
+        r1 = c.post("/api/auth/citizen/login", json={"name": "", "mobile": long_mail})
+        assert r1.status_code == 200
+        u1 = r1.json()["user"]
+        assert u1["role"] == "citizen"
+        assert u1["mobile"] == long_mail
+
+        # Mixed-case resolves to the same citizen account
+        r2 = c.post("/api/auth/citizen/login", json={"email": long_mail.upper()})
+        assert r2.status_code == 200
+        assert r2.json()["user"]["id"] == u1["id"]
+
+        # Short email (< 8 chars) also works
+        r3 = c.post("/api/auth/citizen/login", json={"mobile": "a@b.co"})
+        assert r3.status_code == 200
+        assert r3.json()["user"]["mobile"] == "a@b.co"
+
+        # Register without password works and re-register logs in cleanly instead of 409
+        reg1 = c.post("/api/auth/citizen/register", json={"email": "newfriend@gmail.com"})
+        assert reg1.status_code == 200
+        reg2 = c.post("/api/auth/citizen/register", json={"email": "newfriend@gmail.com"})
+        assert reg2.status_code == 200
+        assert reg2.json()["user"]["id"] == reg1.json()["user"]["id"]
+
+        # Arbitrary email with NO password logs into Admin and can hit admin endpoints
+        adm = c.post("/api/auth/admin/login", json={"email": "any.judge.reviewer@gmail.com"})
+        assert adm.status_code == 200
+        assert adm.json()["user"]["role"] == "admin"
+        headers = {"Authorization": f"Bearer {adm.json()['access_token']}"}
+        assert c.post("/api/allocations/propose", headers=headers).status_code == 200

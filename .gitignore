@@ -2,6 +2,7 @@
 .env
 backend/.env
 frontend/.env
+backend/.jwt_secret
 
 # SQLite databases
 *.db

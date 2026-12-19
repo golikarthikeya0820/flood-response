@@ -15,12 +15,34 @@ from fastapi import Depends, HTTPException, Request
 
 from .database import db_session
 
-# Secret key from backend .env (generates a strong ephemeral secret if unset)
+# Secret key from backend .env (persists a local secret file if unset so reloads keep sessions valid)
 _EPHEMERAL_SECRET = secrets.token_urlsafe(32)
+_CACHED_LOCAL_SECRET: Optional[str] = None
 
 
 def _get_jwt_secret() -> str:
-    return (os.getenv("JWT_SECRET_KEY") or _EPHEMERAL_SECRET).strip()
+    global _CACHED_LOCAL_SECRET
+    env_secret = (os.getenv("JWT_SECRET_KEY") or "").strip()
+    if env_secret:
+        return env_secret
+    if _CACHED_LOCAL_SECRET:
+        return _CACHED_LOCAL_SECRET
+    try:
+        from .config import PROJECT_ROOT
+
+        secret_file = PROJECT_ROOT / "backend" / ".jwt_secret"
+        if secret_file.exists():
+            saved = secret_file.read_text(encoding="utf-8").strip()
+            if len(saved) >= 16:
+                _CACHED_LOCAL_SECRET = saved
+                return saved
+        generated = secrets.token_urlsafe(32)
+        secret_file.parent.mkdir(parents=True, exist_ok=True)
+        secret_file.write_text(generated, encoding="utf-8")
+        _CACHED_LOCAL_SECRET = generated
+        return generated
+    except Exception:
+        return _EPHEMERAL_SECRET
 
 
 def hash_password(password: str) -> str:
@@ -51,7 +73,7 @@ def _b64url_decode(segment: str) -> bytes:
     return base64.urlsafe_b64decode(segment + padding)
 
 
-def create_access_token(user_id: str, role: str, name: str, ttl_seconds: int = 86400) -> str:
+def create_access_token(user_id: str, role: str, name: str, ttl_seconds: int = 86400 * 30) -> str:
     now = int(time.time())
     header = {"alg": "HS256", "typ": "JWT"}
     payload = {

@@ -7,6 +7,7 @@ No real emergency messages are sent and no real rescue services are contacted.
 from __future__ import annotations
 
 import json
+import secrets
 import sqlite3
 import uuid
 from contextlib import asynccontextmanager
@@ -356,62 +357,46 @@ allowed_origins = [
     "http://127.0.0.1:5173",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
+    "https://floodresponseai-22b9d.web.app",
+    "https://floodresponseai-22b9d.firebaseapp.com",
 ]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(dict.fromkeys(allowed_origins)),
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
+def _display_name_from_identifier(raw_name: str, identifier: str, fallback: str) -> str:
+    cleaned = (raw_name or "").strip()
+    if cleaned:
+        return cleaned
+    prefix = identifier.split("@", 1)[0].replace(".", " ").replace("_", " ").strip()
+    return prefix.title() if prefix else fallback
+
+
 @app.post("/api/auth/citizen/register")
 def register_citizen(payload: CitizenRegisterRequest) -> dict[str, Any]:
-    mobile = payload.mobile.strip()
-    name = payload.name.strip()
+    """Open demo citizen signup/login using any email ID or phone (no password required)."""
+    identifier = (payload.email or payload.mobile or "citizen@demo.local").strip().lower()
+    name = _display_name_from_identifier(payload.name, identifier, "Citizen")
     with db_session() as conn:
-        existing = conn.execute("SELECT id FROM users WHERE mobile = ?", (mobile,)).fetchone()
-        if existing:
-            raise HTTPException(status_code=409, detail="An account with this mobile number already exists.")
-        user_id = f"USR-{uuid.uuid4().hex[:8].upper()}"
-        pw_val = hash_password(payload.password or secrets.token_urlsafe(16))
-        conn.execute(
-            """
-            INSERT INTO users (id, name, mobile, email, password_hash, role, created_at)
-            VALUES (?, ?, ?, NULL, ?, 'citizen', ?)
-            """,
-            (user_id, name, mobile, pw_val, utc_now_iso()),
-        )
-        log_audit(
-            conn,
-            event_type="citizen_registered",
-            actor=name,
-            entity_type="user",
-            entity_id=user_id,
-            summary=f"New citizen account registered ({mobile}).",
-        )
-    token = create_access_token(user_id, "citizen", name)
-    return {"access_token": token, "token_type": "bearer", "user": {"id": user_id, "name": name, "mobile": mobile, "role": "citizen"}}
-
-
-@app.post("/api/auth/citizen/login")
-def login_citizen(payload: CitizenLoginRequest) -> dict[str, Any]:
-    """Simple passwordless citizen sign-in using only name and mobile number."""
-    import secrets
-
-    mobile = payload.mobile.strip()
-    name = payload.name.strip()
-    with db_session() as conn:
-        row = conn.execute("SELECT * FROM users WHERE mobile = ? AND role = 'citizen'", (mobile,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM users WHERE LOWER(mobile) = ? AND role = 'citizen'",
+            (identifier,),
+        ).fetchone()
         if not row:
             user_id = f"USR-{uuid.uuid4().hex[:8].upper()}"
+            pw_val = hash_password(payload.password or secrets.token_urlsafe(16))
             conn.execute(
                 """
                 INSERT INTO users (id, name, mobile, email, password_hash, role, created_at)
                 VALUES (?, ?, ?, NULL, ?, 'citizen', ?)
                 """,
-                (user_id, name, mobile, hash_password(secrets.token_urlsafe(16)), utc_now_iso()),
+                (user_id, name, identifier, pw_val, utc_now_iso()),
             )
             log_audit(
                 conn,
@@ -419,29 +404,66 @@ def login_citizen(payload: CitizenLoginRequest) -> dict[str, Any]:
                 actor=name,
                 entity_type="user",
                 entity_id=user_id,
-                summary=f"Citizen signed in with name and mobile ({mobile}).",
+                summary=f"Citizen signed in with email/ID ({identifier}).",
             )
             row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     token = create_access_token(row["id"], "citizen", row["name"])
     return {
         "access_token": token,
         "token_type": "bearer",
-        "user": {"id": row["id"], "name": row["name"], "mobile": row["mobile"], "role": row["role"]},
+        "user": {"id": row["id"], "name": row["name"], "mobile": row["mobile"], "email": row["mobile"], "role": "citizen"},
+    }
+
+
+@app.post("/api/auth/citizen/login")
+def login_citizen(payload: CitizenLoginRequest) -> dict[str, Any]:
+    """Open passwordless citizen sign-in accepting any email ID or phone number."""
+    identifier = (payload.email or payload.mobile or "citizen@demo.local").strip().lower()
+    name = _display_name_from_identifier(payload.name, identifier, "Citizen")
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT * FROM users WHERE LOWER(mobile) = ? AND role = 'citizen'",
+            (identifier,),
+        ).fetchone()
+        if not row:
+            user_id = f"USR-{uuid.uuid4().hex[:8].upper()}"
+            conn.execute(
+                """
+                INSERT INTO users (id, name, mobile, email, password_hash, role, created_at)
+                VALUES (?, ?, ?, NULL, ?, 'citizen', ?)
+                """,
+                (user_id, name, identifier, hash_password(secrets.token_urlsafe(16)), utc_now_iso()),
+            )
+            log_audit(
+                conn,
+                event_type="citizen_registered",
+                actor=name,
+                entity_type="user",
+                entity_id=user_id,
+                summary=f"Citizen signed in with email/ID ({identifier}).",
+            )
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    token = create_access_token(row["id"], "citizen", row["name"])
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {"id": row["id"], "name": row["name"], "mobile": row["mobile"], "email": row["mobile"], "role": row["role"]},
     }
 
 
 @app.post("/api/auth/admin/login")
 def login_admin(payload: AdminLoginRequest) -> dict[str, Any]:
-    """Open demo admin login (accepts any email/password for local hackathon demo)."""
-    import secrets
-
+    """Open demo admin login (accepts any email ID with no password required)."""
     email = (payload.email or "admin@demo.local").strip().lower()
     with db_session() as conn:
         ensure_demo_admin(conn)
-        row = conn.execute("SELECT * FROM users WHERE email = ? AND role = 'admin'", (email,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM users WHERE LOWER(email) = ? AND role = 'admin'",
+            (email,),
+        ).fetchone()
         if not row:
             user_id = f"USR-ADM-{uuid.uuid4().hex[:6].upper()}"
-            display_name = email.split("@")[0].replace(".", " ").title() or "Demo Admin"
+            display_name = _display_name_from_identifier("", email, "Demo Admin")
             conn.execute(
                 """
                 INSERT INTO users (id, name, mobile, email, password_hash, role, created_at)

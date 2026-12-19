@@ -1,7 +1,7 @@
 // All API calls go through Vite's proxy (/api -> FastAPI http://127.0.0.1:8000).
 // No Gemini API keys or secrets ever exist in frontend code.
 
-const API_BASE = "/api";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
 const TOKEN_KEY = "fr_access_token";
 
 export function getStoredToken() {
@@ -36,7 +36,11 @@ async function request(path, options = {}) {
     let message = `Request failed (${res.status})`;
     try {
       const err = await res.json();
-      message = err.detail || message;
+      if (Array.isArray(err.detail)) {
+        message = err.detail.map((e) => e.msg || JSON.stringify(e)).join("; ");
+      } else {
+        message = err.detail || message;
+      }
     } catch {
       // ignore json parse error
     }

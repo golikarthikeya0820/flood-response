@@ -26,7 +26,7 @@ export default function LoginScreen({
     e.preventDefault();
     setError("");
     try {
-      await onCitizenLogin({ name: name.trim(), mobile: mobile.trim() });
+      await onCitizenLogin({ name: name.trim(), mobile: mobile.trim(), email: mobile.trim() });
     } catch (err) {
       setError(err.message);
     }
@@ -36,7 +36,7 @@ export default function LoginScreen({
     e.preventDefault();
     setError("");
     try {
-      await onAdminLogin({ email: email.trim(), password });
+      await onAdminLogin({ email: email.trim(), password: "" });
     } catch (err) {
       setError(err.message);
     }
@@ -118,7 +118,7 @@ export default function LoginScreen({
 
               <div>
                 <h2 style={{ margin: 0, fontSize: 20 }}>Citizen Login</h2>
-                <div className="helper">Enter your name and Gmail — no password needed.</div>
+                <div className="helper">Enter any email ID — no password needed.</div>
               </div>
 
               {error && (
@@ -129,17 +129,18 @@ export default function LoginScreen({
 
               <form onSubmit={submitCitizen} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div className="field">
-                  <label>Full Name</label>
-                  <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Suresh Reddy" />
+                  <label>Full Name (optional)</label>
+                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Suresh Reddy" />
                 </div>
                 <div className="field">
-                  <label>Gmail</label>
+                  <label>Email ID</label>
                   <input
-                    type="email"
+                    type="text"
+                    inputMode="email"
                     required
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
-                    placeholder="e.g., suresh@gmail.com"
+                    placeholder="e.g., you@gmail.com"
                   />
                 </div>
                 <button type="submit" className="btn btn-lg btn-yellow" disabled={busy}>
@@ -156,8 +157,8 @@ export default function LoginScreen({
               </button>
 
               <div>
-                <h2 style={{ margin: 0, fontSize: 20 }}>Admin Officer Login</h2>
-                <div className="helper">Authorized officers only. No public admin registration.</div>
+                <h2 style={{ margin: 0, fontSize: 20 }}>Admin Login</h2>
+                <div className="helper">Demo mode: enter any email ID — no password needed.</div>
               </div>
 
               {error && (
@@ -168,20 +169,23 @@ export default function LoginScreen({
 
               <form onSubmit={submitAdmin} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div className="field">
-                  <label>Admin Email</label>
-                  <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@floodresponse.local" />
-                </div>
-                <div className="field">
-                  <label>Password</label>
-                  <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter admin password" />
+                  <label>Admin Email ID</label>
+                  <input
+                    type="text"
+                    inputMode="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="e.g., admin@gmail.com"
+                  />
                 </div>
                 <button type="submit" className="btn btn-lg btn-black" disabled={busy}>
-                  {busy ? "Signing in..." : "Login as Admin"}
+                  {busy ? "Signing in..." : "Continue as Admin"}
                 </button>
               </form>
 
               <div className="card-grey" style={{ fontSize: 12 }}>
-                Demo officer account: <strong>admin@floodresponse.local</strong> / <strong>AdminDemo@123</strong>
+                Open hackathon demo access: any email works without a password.
               </div>
             </div>
           )}

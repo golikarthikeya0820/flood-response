@@ -104,19 +104,21 @@ class ShelterDropoffRequest(BaseModel):
 
 
 class CitizenRegisterRequest(BaseModel):
-    name: str = Field(..., min_length=2, max_length=120)
-    mobile: str = Field(..., min_length=8, max_length=20)
+    name: str = Field(default="", max_length=120)
+    mobile: str = Field(default="", max_length=254)
+    email: Optional[str] = Field(default=None, max_length=254)
     password: Optional[str] = Field(default=None, max_length=128)
 
 
 class CitizenLoginRequest(BaseModel):
-    name: str = Field(..., min_length=2, max_length=120)
-    mobile: str = Field(..., min_length=8, max_length=20)
+    name: str = Field(default="", max_length=120)
+    mobile: str = Field(default="", max_length=254)
+    email: Optional[str] = Field(default=None, max_length=254)
 
 
 class AdminLoginRequest(BaseModel):
-    email: str = Field(..., min_length=3, max_length=120)
-    password: str = Field(..., min_length=1, max_length=128)
+    email: str = Field(default="", max_length=254)
+    password: Optional[str] = Field(default="", max_length=128)
 
 
 class LiveGpsUpdateRequest(BaseModel):
